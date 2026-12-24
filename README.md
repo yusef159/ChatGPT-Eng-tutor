@@ -1,0 +1,93 @@
+# English Coach
+
+A private English practice journal for lessons saved by ChatGPT Live. It reads the existing `public.learning_sessions` table in the `english-coach` Supabase project. React, TypeScript, Vite, Tailwind, adapted shadcn/ui components, Recharts and TanStack Query power the frontend. An Express backend serves the application and uses the official Supabase SDK. The app requires no OpenAI API key.
+
+## Local development
+
+Use Node.js 24 LTS and npm. In PowerShell, run:
+
+```powershell
+Copy-Item .env.example .env
+npm ci
+```
+
+Fill in `SUPABASE_SERVICE_ROLE_KEY` with your existing project's backend-only secret key or legacy `service_role` key. Set `COACH_PASSWORD` to a unique strong password of at least 16 characters. Keep `.env` on the host and outside version control. Require the dashboard password when you open the app.
+
+```sh
+npm run dev
+```
+
+Open `http://localhost:5173`. Vite proxies API requests to the local backend on port 3000. To run the production build locally:
+
+```sh
+npm run build
+npm start
+```
+
+Open `http://localhost:3000`. The health probe at `/healthz` checks that the HTTP process is running. The authenticated dashboard reports the status and time of the latest lesson read.
+
+## Supabase schema
+
+The additive migration in `supabase/migrations` is recorded on project `fatohxbpvxhbdtejtkmc`. For another database that already has the same lesson schema, apply that migration once through your usual migration workflow or the Supabase SQL editor. It adds settings, earned achievements, grammar and pronunciation review activity, and vocabulary review history. The app only reads the lesson table. The four dashboard tables have RLS enabled, browser roles have no access, and the backend role has only the table privileges needed for the requested operations. The key itself is privileged at the project level and belongs only on the server.
+
+### Saving lessons
+
+Complete an English conversation with ChatGPT Live. Ask your coach to save the actual date, duration, topic and feedback to the existing table through your established Supabase connection. Real completed lessons should have `is_test = false`. Leave unavailable scores null and keep the evidence source and rubric version accurate. Open the dashboard and use Refresh after a save. Existing test sessions are visible in Lesson History when developer diagnostics is enabled.
+
+## Raspberry Pi 5
+
+Use 64-bit Raspberry Pi OS and Docker Engine with the Compose plugin. Copy the project to the Pi, then configure the private deployment:
+
+```sh
+uname -m
+cp .env.example .env
+chmod 600 .env
+```
+
+Check that `uname -m` reports `aarch64`. Edit `.env` with the Supabase key, dashboard password and the Pi’s LAN address as `LAN_BIND_IP` (for example `192.168.1.20`). The default bind address limits access to the Pi itself. Keep `PORT=3000` for the URL below.
+
+```sh
+docker compose config --quiet
+docker compose up -d --build
+docker compose ps
+```
+
+Open `http://<raspberry-pi-ip>:3000` from another device on the same trusted LAN. The container runs as a non-root user with a read-only filesystem. For access beyond a trusted host or network, terminate HTTPS at a trusted reverse proxy and set `SECURE_COOKIE=true`. Bind the backend to a private interface or loopback as appropriate. The application needs outbound HTTPS to Supabase. It needs no inbound public port forwarding.
+
+## How the numbers work
+
+- **Scores.** Each skill mean uses available 0–100 scores with equal weight per lesson. The overall score is the mean of available skill means. The overview uses the newest scored rubric in the selected range and applies the same rubric to the immediately preceding range of equal length. Skill pages use the newest rubric with an assessment for that skill. All-time ranges lack an equivalent prior period. The chart uses daily, Monday-based weekly or monthly buckets based on the chosen span. Assessment scores and pronunciation feedback reflect the evidence recorded by the coach.
+- **Practice and streaks.** Actual lesson dates are the calendar source. Multiple lessons on a date add their minutes and count as one practice day. Null durations contribute no recorded minutes. Today can extend yesterday’s streak until the local day ends. Asia/Jerusalem is the default timezone. Changing it affects local “today” and future review dates. Previously recorded lesson and review dates retain their stored dates.
+- **Calendar.** Heatmap colors reflect recorded minutes. Goal dots compare each day’s total with the currently configured target. Use the streak highlight to mark consecutive practice dates.
+- **Vocabulary.** Terms and meanings are normalized for deduplication. Distinct meanings are kept with their own examples and review state. The first date and related lessons come from official history. Repetition counts represent recorded entries, and vocabulary achievement thresholds count distinct expressions.
+- **Achievements and challenges.** Badges use lifetime eligibility and persist on authenticated synchronization with a unique key. Personal-best badges require improvement over an earlier score in the same rubric. Weekly challenges run Monday to Sunday. An explicit flashcard review or a completed grammar or pronunciation practice action earns review credit once per item per week. A vocabulary status change alone carries no review credit.
+- **Authentication.** One dashboard password protects the private single-owner workspace. The backend uses an HTTP-only, same-site session cookie. Sessions last up to 12 hours and end when the backend restarts. Writes require a dashboard request header and reject cross-site requests. Sign-in attempts are rate-limited.
+
+## Verification
+
+```sh
+npm test
+npm run build
+npx playwright install chromium
+npm run test:ui
+npm run test:live
+```
+
+Unit, API and browser tests use isolated fixtures. Browser tests use the production frontend and a temporary local backend. The live SDK check is read-only and requires the backend key in `.env`. On your Pi, confirm the image architecture and health after building:
+
+```sh
+docker image inspect "$(docker compose images -q coach)" --format '{{.Os}}/{{.Architecture}}'
+docker compose ps
+```
+
+The expected image platform is `linux/arm64`. To build for ARM64 on another host with an ARM64-capable Buildx builder:
+
+```sh
+docker buildx build --platform linux/arm64 --load -t english-coach:arm64 .
+```
+
+## API
+
+Authenticated `GET` routes include `/api/dashboard/overview`, `/api/sessions`, `/api/sessions/:id`, `/api/analytics/{grammar,pronunciation,fluency}`, `/api/vocabulary`, `/api/streaks`, `/api/achievements`, `/api/challenges`, `/api/activity` and `/api/settings`. Lesson and vocabulary lists accept one-based `page` and `size`, plus query and sort parameters. Analytics queries accept `range=7|30|90|all` or ISO date bounds `from` and `to`.
+
+Settings are updated through `PATCH /api/settings`. Writes for reviews, achievement synchronization and manual refresh use separate authenticated `POST` routes. Backend lesson snapshots are cached for 45 seconds and manual refresh fetches a new snapshot.

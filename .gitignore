@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.npm-cache/
+dist/
+playwright-report/
+test-results/
+supabase/.temp/
