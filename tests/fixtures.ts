@@ -16,7 +16,6 @@ export function fixture(date: string, overrides: Record<string, unknown> = {}): 
     ...overrides,
   })
 }
-export const testingPassword = 'test-only-dashboard-password'
 export const testNow = () => new Date('2026-12-24T10:00:00Z')
 export const practiceRows = [
   fixture('2026-12-21', { grammar_score: 70, pronunciation_score: 71 }),

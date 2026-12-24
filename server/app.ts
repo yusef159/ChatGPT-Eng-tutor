@@ -1,13 +1,11 @@
 import express from 'express'
 import type { ErrorRequestHandler, Request, Response } from 'express'
 import helmet from 'helmet'
-import { rateLimit } from 'express-rate-limit'
 import { z } from 'zod'
 import { localDay, monday, shiftDay, validDay } from '../shared/dates.js'
 import { skills } from '../shared/types.js'
 import type { DateRange, Overview, Page, Skill } from '../shared/types.js'
 import { activity, awards, card, challengeWeek, mean, minutes, newestRubric, official, ordered, previous, scores, skillAnalytics, streak, textKey, trend, within, words } from './analytics.js'
-import { localAuth } from './auth.js'
 import type { Store } from './store.js'
 
 const settingsPatch = z.strictObject({
@@ -58,13 +56,12 @@ function paginate<T>(rows: T[], req: Request): Page<T> {
   const size = integer(req, 'size', 12, 1, 100)
   return { items: rows.slice((page - 1) * size, page * size), total: rows.length, page, size }
 }
-export function createApp(store: Store, options: { password: string; secure?: boolean; staticDir?: string; now?: () => Date }) {
+export function createApp(store: Store, options: { staticDir?: string; now?: () => Date } = {}) {
   const app = express()
-  const auth = localAuth(options.password, options.secure ?? false)
   const now = options.now ?? (() => new Date())
   app.disable('x-powered-by')
-  app.use(helmet({ strictTransportSecurity: options.secure ? undefined : false, contentSecurityPolicy: {
-    directives: { upgradeInsecureRequests: options.secure ? [] : null, styleSrc: ["'self'", "'unsafe-inline'"] },
+  app.use(helmet({ strictTransportSecurity: false, contentSecurityPolicy: {
+    directives: { upgradeInsecureRequests: null, styleSrc: ["'self'", "'unsafe-inline'"] },
   } }))
   app.get('/healthz', (_req, res) => res.json({ status: 'ok' }))
   app.use('/api', (req, res, next) => {
@@ -75,17 +72,6 @@ export function createApp(store: Store, options: { password: string; secure?: bo
     next()
   })
   app.use('/api', express.json({ limit: '16kb' }))
-  app.post('/api/auth/login', rateLimit({ windowMs: 15 * 60_000, limit: 8, skipSuccessfulRequests: true, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'Too many attempts. Try again later.' } }), (req, res) => {
-    const { password } = z.strictObject({ password: z.string().min(1).max(1024) }).parse(req.body)
-    if (!auth.login(req, res, password)) return res.status(401).json({ error: 'Incorrect password.' })
-    res.json({ authenticated: true })
-  })
-  app.use('/api', (req, res, next) => {
-    if (!auth.active(req)) return res.status(401).json({ error: 'Sign in to continue.' })
-    next()
-  })
-  app.get('/api/auth/session', (_req, res) => res.json({ authenticated: true }))
-  app.post('/api/auth/logout', (req, res) => { auth.logout(req, res); res.sendStatus(204) })
   app.post('/api/refresh', async (_req, res) => { await store.refresh(); res.sendStatus(204) })
   app.get('/api/settings', async (_req, res) => res.json(await store.settings()))
   app.patch('/api/settings', async (req, res) => res.json(await store.updateSettings(settingsPatch.parse(req.body))))

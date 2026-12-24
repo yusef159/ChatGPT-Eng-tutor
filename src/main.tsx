@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider, useMutation, useQueryClient } from '@tanstack/react-query'
-import { AudioLines, BookMarked, BookOpen, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Flag, GraduationCap, LayoutDashboard, LogOut, Menu, Mic, RefreshCw, Settings2, Speech, Trophy, X } from 'lucide-react'
+import { AudioLines, BookMarked, BookOpen, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Flag, GraduationCap, LayoutDashboard, Menu, Mic, RefreshCw, Settings2, Speech, Trophy, X } from 'lucide-react'
 import type { Award, Overview, Preset, Settings } from '../shared/types.js'
-import { ApiError, api, query, useApi } from './api.js'
+import { api, query, useApi } from './api.js'
 import type { Filter } from './api.js'
 import { Button, Card, Empty, RequestState } from './components.js'
 import { OverviewPage } from './overview.js'
@@ -29,18 +28,6 @@ const client = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000,
 function Brand() {
   return <><span className="brand-icon"><Speech size={21} strokeWidth={1.9} /></span><span className="brand-name">English Coach<small>Practice journal</small></span></>
 }
-function Login({ onLogin }: { onLogin: () => void }) {
-  const [password, setPassword] = useState('')
-  const login = useMutation({ mutationFn: () => api('/auth/login', 'POST', { password }), onSuccess: onLogin })
-  const submit = (event: FormEvent) => { event.preventDefault(); login.mutate() }
-  return <main className="login-page"><div className="login-decoration" aria-hidden="true" /><Card className="login-card">
-    <div className="brand"><Brand /></div><h1>Your practice journal</h1><p>Sign in to view your lessons and learning progress.</p>
-    <form onSubmit={submit}><label>Dashboard password<input type="password" value={password} onChange={event => setPassword(event.target.value)} autoComplete="current-password" required maxLength={1024} /></label>
-      {login.isError && <p className="negative" role="alert">{login.error.message}</p>}
-      <Button type="submit" className="primary" disabled={login.isPending}>{login.isPending ? 'Signing in…' : 'Sign in'}</Button>
-    </form>
-  </Card></main>
-}
 function DateFilters({ filter, change }: { filter: Filter; change: (filter: Filter) => void }) {
   const [from, setFrom] = useState(filter.from ?? '')
   const [to, setTo] = useState(filter.to ?? '')
@@ -54,7 +41,7 @@ function DateFilters({ filter, change }: { filter: Filter; change: (filter: Filt
     {editing && <form className="custom-range" onSubmit={event => { event.preventDefault(); change({ preset: 'custom', from, to }); setEditing(false) }}><label>From<input type="date" value={from} max={to || undefined} onChange={event => setFrom(event.target.value)} required /></label><label>To<input type="date" value={to} min={from || undefined} onChange={event => setTo(event.target.value)} required /></label><Button type="button" onClick={() => setEditing(false)}>Cancel</Button><Button type="submit">Apply</Button></form>}
   </div>
 }
-function Workspace({ settings, signOut }: { settings: Settings; signOut: () => void }) {
+function Workspace({ settings }: { settings: Settings }) {
   const [override, setOverride] = useState<Filter>()
   const filter = override ?? { preset: settings.range }
   const [collapsed, setCollapsed] = useState(false)
@@ -99,14 +86,13 @@ function Workspace({ settings, signOut }: { settings: Settings; signOut: () => v
   }, [mobile])
   const page = navigation.find(item => item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to))
   const dated = ['/', '/lessons', '/grammar', '/pronunciation', '/fluency', '/vocabulary'].includes(location.pathname)
-  const logout = useMutation({ mutationFn: () => api('/auth/logout', 'POST'), onSuccess: signOut })
   const filterKey = JSON.stringify(filter)
   return <div className={`workspace ${collapsed ? 'collapsed' : ''} ${mobile ? 'mobile-open' : ''}`}>
     <a className="skip" href="#main">Skip to content</a>{mobile && <button className="nav-overlay" aria-label="Close navigation" onClick={() => setMobile(false)} />}
     <aside className="sidebar" id="sidebar">
       <Link className="brand" to="/" onClick={() => setMobile(false)} title="English Coach"><Brand /></Link>
       <nav aria-label="Primary navigation">{navigation.map(({ title, to, icon: Icon }, index) => <NavLink className={`nav-item ${[2, 6, 9].includes(index) ? 'nav-break' : ''}`} key={to} to={to} end={to === '/'} aria-label={title} title={title} onClick={() => setMobile(false)}><Icon size={18} /><span>{title}</span></NavLink>)}</nav>
-      <div className="sidebar-bottom"><div className="profile"><div className="avatar">{settings.displayName.slice(0, 1).toUpperCase()}</div><span><strong>{settings.displayName}</strong><small>Personal workspace</small></span><Button className="icon-button" title="Sign out" aria-label="Sign out" onClick={() => logout.mutate()}><LogOut size={16} /></Button></div>
+      <div className="sidebar-bottom"><div className="profile"><div className="avatar">{settings.displayName.slice(0, 1).toUpperCase()}</div><span><strong>{settings.displayName}</strong><small>Personal workspace</small></span></div>
         <Button className="collapse-button" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>{collapsed ? <ChevronRight size={16} /> : <><ChevronLeft size={16} /> <span>Collapse sidebar</span></>}</Button>
       </div>
     </aside>
@@ -120,7 +106,6 @@ function Workspace({ settings, signOut }: { settings: Settings; signOut: () => v
       <main id="main" className="main" tabIndex={-1}>
         {refresh.isError && <p className="notice-error" role="alert">{refresh.error.message}</p>}
         {syncIssue && <p className="notice-error" role="alert">Achievement synchronization is unavailable. Use Refresh to retry.</p>}
-        {logout.isError && <p className="notice-error" role="alert">{logout.error.message}</p>}
         <Routes>
           <Route path="/" element={<RequestState result={overview}>{data => <OverviewPage data={data} settings={settings} />}</RequestState>} />
           <Route path="/lessons" element={<LessonsPage key={filterKey} filter={filter} settings={settings} />} />
@@ -139,21 +124,8 @@ function Workspace({ settings, signOut }: { settings: Settings; signOut: () => v
     </div>
   </div>
 }
-function SignedIn({ signOut }: { signOut: () => void }) {
-  const settings = useApi<Settings>('/settings')
-  return <RequestState result={settings}>{data => <Workspace settings={data} signOut={signOut} />}</RequestState>
-}
 function App() {
-  const session = useApi<{ authenticated: boolean }>('/auth/session')
-  const cache = useQueryClient()
-  useEffect(() => cache.getQueryCache().subscribe(event => {
-    if (event.type !== 'updated' || event.action.type !== 'error' || event.query.queryKey[0] === '/auth/session') return
-    if (event.action.error instanceof ApiError && event.action.error.status === 401) void session.refetch()
-  }), [cache, session.refetch])
-  const loggedIn = () => cache.setQueryData(['/auth/session'], { authenticated: true })
-  if (session.error instanceof ApiError && session.error.status === 401) return <Login onLogin={loggedIn} />
-  return <RequestState result={session}>{data => data.authenticated
-    ? <SignedIn signOut={() => { cache.removeQueries(); cache.setQueryData(['/auth/session'], { authenticated: false }) }} />
-    : <Login onLogin={loggedIn} />}</RequestState>
+  const settings = useApi<Settings>('/settings')
+  return <RequestState result={settings}>{data => <Workspace settings={data} />}</RequestState>
 }
 createRoot(document.getElementById('root')!).render(<QueryClientProvider client={client}><BrowserRouter><App /></BrowserRouter></QueryClientProvider>)

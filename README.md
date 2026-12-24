@@ -11,7 +11,7 @@ Copy-Item .env.example .env
 npm ci
 ```
 
-Fill in `SUPABASE_SERVICE_ROLE_KEY` with your existing project's backend-only secret key or legacy `service_role` key. Set `COACH_PASSWORD` to a unique strong password of at least 16 characters. Keep `.env` on the host and outside version control. Require the dashboard password when you open the app.
+Fill in `SUPABASE_SERVICE_ROLE_KEY` with your existing project's backend-only secret key or legacy `service_role` key. Keep `.env` on the host and outside version control.
 
 ```sh
 npm run dev
@@ -24,7 +24,7 @@ npm run build
 npm start
 ```
 
-Open `http://localhost:3000`. The health probe at `/healthz` checks that the HTTP process is running. The authenticated dashboard reports the status and time of the latest lesson read.
+Open `http://localhost:3000`. The health probe at `/healthz` checks that the HTTP process is running. The dashboard reports the status and time of the latest lesson read.
 
 ## Supabase schema
 
@@ -44,7 +44,7 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-Check that `uname -m` reports `aarch64`. Edit `.env` with the Supabase key and dashboard password. Keep `PORT=3000` for the URL below. Compose publishes that port on the Pi’s network interfaces, including Wi‑Fi or Ethernet. [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/)
+Check that `uname -m` reports `aarch64`. Edit `.env` with the Supabase key. Keep `PORT=3000` for the URL below. Compose publishes that port on the Pi’s network interfaces, including Wi‑Fi or Ethernet. [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/)
 
 ```sh
 docker compose config --quiet
@@ -54,7 +54,7 @@ docker compose ps
 
 Open `http://<raspberry-pi-lan-ip>:3000` from your iPad, iPhone, or PC on the same trusted LAN. For example, if the Pi’s LAN IP is `192.168.1.20`, open `http://192.168.1.20:3000`. Docker should list `0.0.0.0:3000->3000/tcp` and, where supported, the IPv6 binding. Keep router port forwarding for this port off for private LAN access. The container runs as a non-root user with a read-only filesystem and needs outbound HTTPS to Supabase.
 
-For access beyond a trusted network, use a trusted HTTPS reverse proxy and set `SECURE_COOKIE=true`.
+The dashboard opens directly. Anyone who can reach the published port can view lessons and change progress or settings, so limit access to devices on your trusted network.
 
 ### Deploy from GitHub Actions
 
@@ -82,7 +82,7 @@ Paste that line into a repository **variable** named `PI_KNOWN_HOSTS` under the 
 
 The workflow uses `$HOME/english-coach` on the Pi. Before the first push, place your existing application `.env` there, or create it from `.env.example` and fill it in on the Pi. Restrict its permissions with `chmod 600`. To reuse a different directory, set the optional repository variable `PI_DEPLOY_PATH` to its absolute Pi path. If you already run this stack manually, set `PI_COMPOSE_PROJECT` to the project name in `docker compose ls` so the first automated deployment updates that stack. The default is `english-coach`.
 
-The dashboard credentials stay in that Pi-local `.env`. Code releases are stored under `releases/`, and `current` points to the last release that passed the container health check. Older release directories and images remain available on the Pi. The workflow uses the existing Supabase schema.
+The Supabase key stays in that Pi-local `.env`. Code releases are stored under `releases/`, and `current` points to the last release that passed the container health check. Older release directories and images remain available on the Pi. The workflow uses the existing Supabase schema.
 
 ## How the numbers work
 
@@ -90,8 +90,7 @@ The dashboard credentials stay in that Pi-local `.env`. Code releases are stored
 - **Practice and streaks.** Actual lesson dates are the calendar source. Multiple lessons on a date add their minutes and count as one practice day. Null durations contribute no recorded minutes. Today can extend yesterday’s streak until the local day ends. Asia/Jerusalem is the default timezone. Changing it affects local “today” and future review dates. Previously recorded lesson and review dates retain their stored dates.
 - **Calendar.** Heatmap colors reflect recorded minutes. Goal dots compare each day’s total with the currently configured target. Use the streak highlight to mark consecutive practice dates.
 - **Vocabulary.** Terms and meanings are normalized for deduplication. Distinct meanings are kept with their own examples and review state. The first date and related lessons come from official history. Repetition counts represent recorded entries, and vocabulary achievement thresholds count distinct expressions.
-- **Achievements and challenges.** Badges use lifetime eligibility and persist on authenticated synchronization with a unique key. Personal-best badges require improvement over an earlier score in the same rubric. Weekly challenges run Monday to Sunday. An explicit flashcard review or a completed grammar or pronunciation practice action earns review credit once per item per week. A vocabulary status change alone carries no review credit.
-- **Authentication.** One dashboard password protects the private single-owner workspace. The backend uses an HTTP-only, same-site session cookie. Sessions last up to 12 hours and end when the backend restarts. Writes require a dashboard request header and reject cross-site requests. Sign-in attempts are rate-limited.
+- **Achievements and challenges.** Badges use lifetime eligibility and persist on synchronization with a unique key. Personal-best badges require improvement over an earlier score in the same rubric. Weekly challenges run Monday to Sunday. An explicit flashcard review or a completed grammar or pronunciation practice action earns review credit once per item per week. A vocabulary status change alone carries no review credit.
 
 ## Verification
 
@@ -118,6 +117,6 @@ docker buildx build --platform linux/arm64 --load -t english-coach:arm64 .
 
 ## API
 
-Authenticated `GET` routes include `/api/dashboard/overview`, `/api/sessions`, `/api/sessions/:id`, `/api/analytics/{grammar,pronunciation,fluency}`, `/api/vocabulary`, `/api/streaks`, `/api/achievements`, `/api/challenges`, `/api/activity` and `/api/settings`. Lesson and vocabulary lists accept one-based `page` and `size`, plus query and sort parameters. Analytics queries accept `range=7|30|90|all` or ISO date bounds `from` and `to`.
+`GET` routes include `/api/dashboard/overview`, `/api/sessions`, `/api/sessions/:id`, `/api/analytics/{grammar,pronunciation,fluency}`, `/api/vocabulary`, `/api/streaks`, `/api/achievements`, `/api/challenges`, `/api/activity` and `/api/settings`. Lesson and vocabulary lists accept one-based `page` and `size`, plus query and sort parameters. Analytics queries accept `range=7|30|90|all` or ISO date bounds `from` and `to`.
 
-Settings are updated through `PATCH /api/settings`. Writes for reviews, achievement synchronization and manual refresh use separate authenticated `POST` routes. Backend lesson snapshots are cached for 45 seconds and manual refresh fetches a new snapshot.
+Settings are updated through `PATCH /api/settings`. Reviews, achievement synchronization and manual refresh use separate `POST` routes. Writes require a dashboard request header and reject cross-site browser requests. Backend lesson snapshots are cached for 45 seconds and manual refresh fetches a new snapshot.

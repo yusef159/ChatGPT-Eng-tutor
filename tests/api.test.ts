@@ -3,33 +3,28 @@ import { once } from 'node:events'
 import type { AddressInfo } from 'node:net'
 import { test } from 'node:test'
 import { createApp } from '../server/app.js'
-import { memoryStore, testingPassword, testNow } from './fixtures.js'
+import { memoryStore, testNow } from './fixtures.js'
 
-test('private API enforces session, CSRF protection, diagnostics permissions and validated mutation', async t => {
+test('LAN API serves the dashboard without a session and enforces write and diagnostics rules', async t => {
   const store = memoryStore()
-  const app = createApp(store, { password: testingPassword, now: testNow })
+  const app = createApp(store, { now: testNow })
   const server = app.listen(0, '127.0.0.1')
   t.after(() => server.close())
   await once(server, 'listening')
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
-  let cookie = ''
   async function request(path: string, method = 'GET', payload?: unknown, protectedRequest = true, site?: string) {
-    const headers: Record<string, string> = { cookie, 'Content-Type': 'application/json' }
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
     if (protectedRequest) headers['X-Coach-Request'] = '1'
     if (site) headers['Sec-Fetch-Site'] = site
     return fetch(base + path, { method, headers, body: payload === undefined ? undefined : JSON.stringify(payload) })
   }
   assert.equal((await request('/healthz')).status, 200)
-  assert.equal((await request('/api/dashboard/overview')).status, 401)
-  assert.equal((await request('/api/settings', 'PATCH', { dailyGoal: 10 })).status, 401)
-  assert.equal((await request('/api/auth/login', 'POST', { password: testingPassword }, false)).status, 403)
-  assert.equal((await request('/api/auth/login', 'POST', { password: testingPassword }, true, 'cross-site')).status, 403)
-  assert.equal((await request('/api/auth/login', 'POST', { password: 'wrong' })).status, 401)
-  const login = await request('/api/auth/login', 'POST', { password: testingPassword })
-  assert.equal(login.status, 200)
-  const setCookie = login.headers.get('set-cookie') ?? ''
-  assert.match(setCookie, /HttpOnly; SameSite=Strict/)
-  cookie = setCookie.split(';')[0]
+  const direct = await fetch(base + '/api/dashboard/overview')
+  assert.equal(direct.status, 200)
+  assert.equal(direct.headers.get('set-cookie'), null)
+  assert.equal((await request('/api/settings', 'PATCH', { dailyGoal: 10 }, false)).status, 403)
+  assert.equal((await request('/api/settings', 'PATCH', { dailyGoal: 10 }, true, 'cross-site')).status, 403)
+  assert.equal((await request('/api/auth/session')).status, 404)
   assert.equal((await request('/api/settings', 'PATCH', { dailyGoal: 0 })).status, 400)
   assert.equal((await request('/api/settings', 'PATCH', { serviceRoleKey: 'x' })).status, 400)
   assert.equal((await request('/api/settings', 'PATCH', { timezone: 'Mars/MountOlympus' })).status, 400)
@@ -61,6 +56,5 @@ test('private API enforces session, CSRF protection, diagnostics permissions and
   assert.equal((await request('/api/reviews', 'POST', { kind: 'vocabulary', resource, status: 'mastered', completed: true })).status, 204)
   assert.equal(await practice(), 1)
   assert.equal((await request('/api/reviews', 'POST', { kind: 'grammar', resource: 'test-diagnostic:grammar:0' })).status, 404)
-  assert.equal((await request('/api/auth/logout', 'POST')).status, 204)
-  assert.equal((await request('/api/activity')).status, 401)
+  assert.equal((await request('/api/activity')).status, 200)
 })

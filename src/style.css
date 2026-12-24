@@ -99,11 +99,11 @@ small { font-size: 12px; }
 .profile strong { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .profile small { color: var(--muted); font-size: 10px; white-space: nowrap; }
 .avatar { display: grid; place-items: center; width: 33px; height: 33px; flex: 0 0 33px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 14px; font-weight: 750; }
-.profile .button, .collapse-button { border-color: transparent; color: var(--muted); }
+.collapse-button { border-color: transparent; color: var(--muted); }
 .collapse-button { justify-content: flex-start; }
 .collapsed .sidebar { padding-inline: 11px; }
 .collapsed .sidebar .brand { margin-inline: 5px; }
-.collapsed .brand-name, .collapsed .nav-item span, .collapsed .profile > span, .collapsed .profile .avatar { display: none; }
+.collapsed .brand-name, .collapsed .nav-item span, .collapsed .profile > span { display: none; }
 .collapsed .nav-item, .collapsed .profile, .collapsed .collapse-button { justify-content: center; }
 .topbar { min-height: 69px; padding: 12px clamp(20px, 3vw, 42px); display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--line); background: var(--surface); position: relative; z-index: 2; }
 .topbar-title { font-size: 15px; font-weight: 720; display: flex; align-items: center; gap: 9px; }
@@ -298,12 +298,6 @@ button.category-row:hover { color: var(--accent); }
 .skeletons div:first-child { height: 135px; }
 .notice-error { padding: 8px; color: var(--bad); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
 .toast { position: fixed; display: flex; align-items: center; gap: 8px; right: 18px; bottom: 18px; z-index: 6; max-width: calc(100vw - 36px); color: var(--gold); background: var(--surface); border: 1px solid var(--line); border-radius: 11px; padding: 10px 14px; box-shadow: 0 8px 28px #16372229; animation: celebrate .4s ease-out; }
-.login-page { isolation: isolate; position: relative; display: grid; place-items: center; min-height: 100dvh; overflow: hidden; padding: 18px; background: #173f30; }
-.login-decoration { position: absolute; inset: -30%; z-index: -1; transform: rotate(-22deg); background: repeating-radial-gradient(ellipse at 70% 30%, transparent 0 36px, #ccebb227 37px 38px); }
-.login-card { width: min(100%, 430px); padding: 30px; }
-.login-card h1 { font: 500 38px/1.07 Georgia, serif; letter-spacing: -.047em; margin: 23px 0 9px; }
-.login-card p { color: var(--muted); }
-.login-card form { display: grid; gap: 12px; margin-top: 18px; }
 .spinning { animation: spin .65s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes pulse { from { opacity: .55; } to { opacity: 1; } }
@@ -322,8 +316,7 @@ button.category-row:hover { color: var(--accent); }
   .sidebar { display: none; position: fixed; top: 0; bottom: 0; left: 0; z-index: 10; width: 230px; box-shadow: 0 0 30px #0002; }
   .mobile-open .sidebar { display: flex; }
   .mobile-open .nav-overlay { display: block; position: fixed; inset: 0; z-index: 9; background: #12211970; }
-  .collapsed .sidebar .brand-name, .collapsed .sidebar .nav-item span, .collapsed .sidebar .profile .avatar { display: initial; }
-  .collapsed .sidebar .profile .avatar { display: grid; }
+  .collapsed .sidebar .brand-name, .collapsed .sidebar .nav-item span { display: initial; }
   .collapsed .sidebar .profile > span { display: grid; }
   .collapsed .sidebar .profile, .collapsed .sidebar .nav-item { justify-content: flex-start; }
   .collapse-button, .collapsed .collapse-button { display: none; }

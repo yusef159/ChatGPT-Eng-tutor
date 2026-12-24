@@ -1,13 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { testingPassword } from './fixtures.js'
 
-test('private dashboard renders and supports meaningful navigation at both viewport sizes', async ({ page, isMobile }, info) => {
+test('dashboard opens directly and supports desktop and mobile navigation', async ({ page, isMobile }, info) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Your practice journal' })).toBeVisible()
-  await page.getByLabel('Dashboard password').fill(testingPassword)
-  await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('heading', { name: 'Let’s practice, Alex.' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Speaking progress' })).toBeVisible()
   await expect(page.getByRole('link', { name: /16 of 15 minutes/ })).toBeVisible()
@@ -47,8 +43,6 @@ test('private dashboard renders and supports meaningful navigation at both viewp
 
 test('an empty official journal keeps real diagnostic records isolated', async ({ page, isMobile }, info) => {
   await page.goto('http://127.0.0.1:4174/')
-  await page.getByLabel('Dashboard password').fill(testingPassword)
-  await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByText('Your lesson journal is empty')).toBeVisible()
   await expect(page.getByText('No assessments yet')).toBeVisible()
   await expect(page.getByText('Diagnostics fixture')).toHaveCount(0)
