@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, ChevronLeft, ChevronRight, Flame, Moon, Sun, Trophy } from 'lucide-react'
+import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Flame, Moon, Smartphone, Sun, Trophy } from 'lucide-react'
 import { distance, monday, shiftDay, validDay } from '../shared/dates.js'
 import type { Award, ChallengeWeek, Day, Settings, Streak } from '../shared/types.js'
 import { api, useApi } from './api.js'
@@ -93,6 +93,7 @@ export function ChallengesPage() {
   </>
 }
 export function SettingsPage({ settings }: { settings: Settings }) {
+  const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone
   const [draft, setDraft] = useState(settings)
   const [custom, setCustom] = useState(![5, 10, 15, 20, 30].includes(settings.dailyGoal))
   const client = useQueryClient()
@@ -136,5 +137,15 @@ export function SettingsPage({ settings }: { settings: Settings }) {
       </Card>
       <div className="save-row"><Button type="submit" className="primary" disabled={update.isPending}>Save settings</Button>{update.isSuccess && <span className="positive" role="status">Settings saved.</span>}{update.isError && <span className="negative" role="alert">{update.error.message}</span>}</div>
     </form>
+    {!standalone && <Card className="home-screen-card">
+      <details>
+        <summary><Smartphone size={18} aria-hidden="true" /> Add to Home Screen <ChevronDown size={16} aria-hidden="true" /></summary>
+        <ol>
+          <li>Open the English Coach overview in Safari on your iPhone or iPad.</li>
+          <li>Open Safari’s Share menu and choose <strong>Add to Home Screen</strong>.</li>
+          <li>Turn on <strong>Open as Web App</strong> if shown, then tap <strong>Add</strong>.</li>
+        </ol>
+      </details>
+    </Card>}
   </>
 }

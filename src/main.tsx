@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { MouseEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider, useMutation, useQueryClient } from '@tanstack/react-query'
-import { AudioLines, BookMarked, BookOpen, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Flag, GraduationCap, LayoutDashboard, Menu, Mic, RefreshCw, Settings2, Speech, Trophy, X } from 'lucide-react'
+import { AudioLines, BookMarked, BookOpen, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Flag, GraduationCap, LayoutDashboard, Menu, Mic, RefreshCw, Settings2, Trophy, X } from 'lucide-react'
 import type { Award, Overview, Preset, Settings } from '../shared/types.js'
 import { api, query, useApi } from './api.js'
 import type { Filter } from './api.js'
@@ -19,14 +20,21 @@ const navigation = [
   { title: 'Activity Calendar', to: '/activity', icon: CalendarDays }, { title: 'Achievements', to: '/achievements', icon: Trophy },
   { title: 'Weekly Challenges', to: '/challenges', icon: Flag }, { title: 'Settings', to: '/settings', icon: Settings2 },
 ]
+const mobileTabs = [
+  { title: 'Overview', to: '/', icon: LayoutDashboard },
+  { title: 'Lessons', to: '/lessons', icon: BookOpen },
+  { title: 'Activity', to: '/activity', icon: CalendarDays },
+  { title: 'Settings', to: '/settings', icon: Settings2 },
+]
 const presets: { value: Preset; label: string }[] = [
   { value: '7', label: 'Last 7 days' }, { value: '30', label: 'Last 30 days' }, { value: '90', label: 'Last 90 days' },
   { value: 'all', label: 'All time' }, { value: 'custom', label: 'Custom range' },
 ]
 const client = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: false } } })
+const drawerViewport = '(max-width: 880px), (max-height: 500px) and (pointer: coarse) and (max-width: 960px)'
 
 function Brand() {
-  return <><span className="brand-icon"><Speech size={21} strokeWidth={1.9} /></span><span className="brand-name">English Coach<small>Practice journal</small></span></>
+  return <><img className="brand-icon" src="/icon-192.png" width={39} height={39} alt="" /><span className="brand-name">English Coach<small>Practice journal</small></span></>
 }
 function DateFilters({ filter, change }: { filter: Filter; change: (filter: Filter) => void }) {
   const [from, setFrom] = useState(filter.from ?? '')
@@ -46,6 +54,8 @@ function Workspace({ settings }: { settings: Settings }) {
   const filter = override ?? { preset: settings.range }
   const [collapsed, setCollapsed] = useState(false)
   const [mobile, setMobile] = useState(false)
+  const drawerClose = useRef<HTMLButtonElement>(null)
+  const drawerTrigger = useRef<HTMLButtonElement>(null)
   const [notice, setNotice] = useState('')
   const [syncIssue, setSyncIssue] = useState(false)
   const location = useLocation()
@@ -56,9 +66,17 @@ function Workspace({ settings }: { settings: Settings }) {
     onSuccess: () => cache.invalidateQueries(),
   })
   const syncTimestamp = overview.data?.syncedAt
+  useLayoutEffect(() => {
+    if (matchMedia(drawerViewport).matches) window.scrollTo(0, 0)
+  }, [location.pathname])
   useEffect(() => {
     document.documentElement.dataset.theme = settings.appearance
-    return () => { delete document.documentElement.dataset.theme }
+    const theme = document.querySelector('meta[name="theme-color"]')
+    theme?.setAttribute('content', settings.appearance === 'dark' ? '#121a16' : '#f6f7f2')
+    return () => {
+      delete document.documentElement.dataset.theme
+      theme?.setAttribute('content', '#f6f7f2')
+    }
   }, [settings.appearance])
   useEffect(() => {
     if (!syncTimestamp) return
@@ -80,24 +98,40 @@ function Workspace({ settings }: { settings: Settings }) {
   }, [notice])
   useEffect(() => {
     if (!mobile) return
+    const viewport = matchMedia(drawerViewport)
+    const onResize = () => { if (!viewport.matches) setMobile(false) }
     const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setMobile(false) }
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    drawerClose.current?.focus()
+    viewport.addEventListener('change', onResize)
     window.addEventListener('keydown', close)
-    return () => window.removeEventListener('keydown', close)
+    return () => {
+      document.body.style.overflow = overflow
+      viewport.removeEventListener('change', onResize)
+      window.removeEventListener('keydown', close)
+      drawerTrigger.current?.focus()
+    }
   }, [mobile])
+  function openMenu(event: MouseEvent<HTMLButtonElement>) {
+    drawerTrigger.current = event.currentTarget
+    setMobile(true)
+  }
   const page = navigation.find(item => item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to))
   const dated = ['/', '/lessons', '/grammar', '/pronunciation', '/fluency', '/vocabulary'].includes(location.pathname)
   const filterKey = JSON.stringify(filter)
   return <div className={`workspace ${collapsed ? 'collapsed' : ''} ${mobile ? 'mobile-open' : ''}`}>
-    <a className="skip" href="#main">Skip to content</a>{mobile && <button className="nav-overlay" aria-label="Close navigation" onClick={() => setMobile(false)} />}
+    <a className="skip" href="#main" inert={mobile}>Skip to content</a>{mobile && <div className="nav-overlay" aria-hidden="true" onClick={() => setMobile(false)} />}
     <aside className="sidebar" id="sidebar">
-      <Link className="brand" to="/" onClick={() => setMobile(false)} title="English Coach"><Brand /></Link>
+      <div className="sidebar-header"><Link className="brand" to="/" onClick={() => setMobile(false)} title="English Coach"><Brand /></Link>
+        <button type="button" ref={drawerClose} className="drawer-close button icon-button" aria-label="Close navigation" onClick={() => setMobile(false)}><X size={20} /></button></div>
       <nav aria-label="Primary navigation">{navigation.map(({ title, to, icon: Icon }, index) => <NavLink className={`nav-item ${[2, 6, 9].includes(index) ? 'nav-break' : ''}`} key={to} to={to} end={to === '/'} aria-label={title} title={title} onClick={() => setMobile(false)}><Icon size={18} /><span>{title}</span></NavLink>)}</nav>
       <div className="sidebar-bottom"><div className="profile"><div className="avatar">{settings.displayName.slice(0, 1).toUpperCase()}</div><span><strong>{settings.displayName}</strong><small>Personal workspace</small></span></div>
         <Button className="collapse-button" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>{collapsed ? <ChevronRight size={16} /> : <><ChevronLeft size={16} /> <span>Collapse sidebar</span></>}</Button>
       </div>
     </aside>
-    <div className="workspace-content">
-      <header className="topbar"><div className="topbar-title"><Button className="menu-button icon-button" aria-label="Toggle navigation" aria-expanded={mobile} aria-controls="sidebar" onClick={() => setMobile(!mobile)}>{mobile ? <X size={20} /> : <Menu size={20} />}</Button><span>{page?.title ?? 'English Coach'}</span></div>
+    <div className="workspace-content" inert={mobile}>
+      <header className="topbar"><div className="topbar-title"><Button className="menu-button icon-button" aria-label="Toggle navigation" aria-expanded={mobile} aria-controls="sidebar" onClick={openMenu}><Menu size={20} /></Button><span>{page?.title ?? 'English Coach'}</span></div>
         <div className="toolbar"><span className={`connection ${overview.isError || refresh.isError ? 'offline' : ''}`} title={syncTimestamp ? `Last synced ${new Date(syncTimestamp).toLocaleString('en', { timeZone: settings.timezone })}` : undefined}><i />{overview.isError || refresh.isError ? 'Sync unavailable' : overview.isPending ? 'Connecting' : 'Synced'}</span>
           <Button className="icon-button refresh" aria-label="Refresh data" title="Refresh data" disabled={refresh.isPending} onClick={() => refresh.mutate()}><RefreshCw size={16} className={refresh.isPending ? 'spinning' : ''} /></Button>
           {dated && <DateFilters filter={filter} change={setOverride} />}
@@ -120,6 +154,10 @@ function Workspace({ settings }: { settings: Settings }) {
         </Routes>
         <footer>{syncTimestamp ? `Last synchronized ${new Date(syncTimestamp).toLocaleString('en', { timeZone: settings.timezone, dateStyle: 'medium', timeStyle: 'short' })}` : 'English Coach'} · {settings.timezone}</footer>
       </main>
+      <nav className="mobile-tabs" aria-label="Quick navigation">
+        {mobileTabs.map(({ title, to, icon: Icon }) => <NavLink key={to} to={to} end={to === '/'}><Icon size={19} aria-hidden="true" /><span>{title}</span></NavLink>)}
+        <button type="button" aria-label="Toggle navigation" aria-expanded={mobile} aria-controls="sidebar" onClick={openMenu}><Menu size={19} aria-hidden="true" /><span>More</span></button>
+      </nav>
       {notice && <div className="toast" role="status"><Trophy size={18} />{notice}<button aria-label="Dismiss notification" onClick={() => setNotice('')}><X size={16} /></button></div>}
     </div>
   </div>

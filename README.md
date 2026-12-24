@@ -56,6 +56,10 @@ Open `http://<raspberry-pi-lan-ip>:3000` from your iPad, iPhone, or PC on the sa
 
 The dashboard opens directly. Anyone who can reach the published port can view lessons and change progress or settings, so limit access to devices on your trusted network.
 
+### iPhone and iPad Home Screen
+
+Open English Coach in Safari using the Pi’s LAN address. In Safari’s Share menu, choose **Add to Home Screen**, turn on **Open as Web App** if that switch appears, then tap **Add**. Launch the new English Coach icon from your Home Screen. It opens in its own window and still needs a connection to the Pi. The same steps are available in the dashboard under **Settings → Add to Home Screen**. [Apple’s Home Screen guide](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios)
+
 ### Deploy from GitHub Actions
 
 Each push to `main` runs **Deploy to Raspberry Pi**. The runner joins your tailnet, sends the pushed Git revision over SSH, builds on the Pi, and waits for the Compose health check. If a new container fails that check, the workflow attempts to restore the previous release deployed by this workflow. The deployment can also be run manually from the Actions tab on `main`.
@@ -97,7 +101,7 @@ The Supabase key stays in that Pi-local `.env`. Code releases are stored under `
 ```sh
 npm test
 npm run build
-npx playwright install chromium
+npx playwright install chromium webkit
 npm run test:ui
 npm run test:live
 ```

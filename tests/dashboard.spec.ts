@@ -10,6 +10,15 @@ test('dashboard opens directly and supports desktop and mobile navigation', asyn
   await expect(page.locator('svg.recharts-surface').first()).toBeVisible()
   await page.screenshot({ path: info.outputPath('overview.png'), fullPage: true, animations: 'disabled' })
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(isMobile ? 390 : 1440)
+  if (isMobile) {
+    await page.setViewportSize({ width: 320, height: 680 })
+    const tabs = page.getByRole('navigation', { name: 'Quick navigation' })
+    await expect(tabs.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    await tabs.getByRole('link', { name: 'Lessons' }).click()
+    await expect(page.getByRole('heading', { name: 'Lesson history' })).toBeVisible()
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  }
   const navigate = async (label: string) => {
     if (isMobile) await page.getByRole('button', { name: 'Toggle navigation' }).click()
     await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: label, exact: true }).click()
@@ -31,6 +40,8 @@ test('dashboard opens directly and supports desktop and mobile navigation', asyn
   await expect(page.getByRole('link', { name: 'See lessons' })).toBeVisible()
   await page.screenshot({ path: info.outputPath('calendar.png'), fullPage: true, animations: 'disabled' })
   await navigate('Settings')
+  await page.locator('summary').filter({ hasText: 'Add to Home Screen' }).click()
+  await expect(page.getByText('Open as Web App', { exact: true })).toBeVisible()
   await page.getByRole('radio', { name: 'Dark mode' }).check()
   await page.getByRole('button', { name: 'Save settings' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
@@ -42,6 +53,37 @@ test('dashboard opens directly and supports desktop and mobile navigation', asyn
   await page.getByRole('button', { name: 'Save settings' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   expect(errors).toEqual([])
+})
+
+test('serves the tab icon and standalone Home Screen assets', async ({ page }) => {
+  await page.goto('/settings')
+  const url = await page.locator('link[rel="manifest"]').getAttribute('href')
+  const manifestResponse = await page.request.get(url!)
+  expect(manifestResponse.ok()).toBe(true)
+  expect(manifestResponse.headers()['content-type']).toContain('application/manifest+json')
+  const manifest = await manifestResponse.json()
+  expect(manifest).toMatchObject({ name: 'English Coach', start_url: '/', display: 'standalone' })
+  for (const [rel, width] of [['icon', 32], ['apple-touch-icon', 180]] as const) {
+    const href = await page.locator(`link[rel="${rel}"]`).getAttribute('href')
+    const response = await page.request.get(href!)
+    expect(response.headers()['content-type']).toContain('image/png')
+    const png = await response.body()
+    expect(png.readUInt32BE(16)).toBe(width)
+    expect(png.readUInt32BE(20)).toBe(width)
+  }
+  for (const size of [192, 512]) {
+    const icon = manifest.icons.find((item: { sizes: string }) => item.sizes === `${size}x${size}`)
+    expect(icon).toBeDefined()
+    const response = await page.request.get(icon.src)
+    expect(response.headers()['content-type']).toContain('image/png')
+    const png = await response.body()
+    expect(png.readUInt32BE(16)).toBe(size)
+    expect(png.readUInt32BE(20)).toBe(size)
+  }
+  await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }))
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  await expect(page.getByText('Add to Home Screen', { exact: true })).toHaveCount(0)
 })
 
 test('an empty official journal keeps real diagnostic records isolated', async ({ page, isMobile }, info) => {
