@@ -44,7 +44,7 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-Check that `uname -m` reports `aarch64`. Edit `.env` with the Supabase key, dashboard password and the Pi’s LAN address as `LAN_BIND_IP` (for example `192.168.1.20`). The default bind address limits access to the Pi itself. Keep `PORT=3000` for the URL below.
+Check that `uname -m` reports `aarch64`. Edit `.env` with the Supabase key and dashboard password. Keep `PORT=3000` for the URL below. Compose publishes that port on the Pi’s network interfaces, including Wi‑Fi or Ethernet. [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/)
 
 ```sh
 docker compose config --quiet
@@ -52,7 +52,9 @@ docker compose up -d --build
 docker compose ps
 ```
 
-Open `http://<raspberry-pi-ip>:3000` from another device on the same trusted LAN. The container runs as a non-root user with a read-only filesystem. For access beyond a trusted host or network, terminate HTTPS at a trusted reverse proxy and set `SECURE_COOKIE=true`. Bind the backend to a private interface or loopback as appropriate. The application needs outbound HTTPS to Supabase. It needs no inbound public port forwarding.
+Open `http://<raspberry-pi-lan-ip>:3000` from your iPad, iPhone, or PC on the same trusted LAN. For example, if the Pi’s LAN IP is `192.168.1.20`, open `http://192.168.1.20:3000`. Docker should list `0.0.0.0:3000->3000/tcp` and, where supported, the IPv6 binding. Keep router port forwarding for this port off for private LAN access. The container runs as a non-root user with a read-only filesystem and needs outbound HTTPS to Supabase.
+
+For access beyond a trusted network, use a trusted HTTPS reverse proxy and set `SECURE_COOKIE=true`.
 
 ### Deploy from GitHub Actions
 
