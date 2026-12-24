@@ -54,6 +54,34 @@ docker compose ps
 
 Open `http://<raspberry-pi-ip>:3000` from another device on the same trusted LAN. The container runs as a non-root user with a read-only filesystem. For access beyond a trusted host or network, terminate HTTPS at a trusted reverse proxy and set `SECURE_COOKIE=true`. Bind the backend to a private interface or loopback as appropriate. The application needs outbound HTTPS to Supabase. It needs no inbound public port forwarding.
 
+### Deploy from GitHub Actions
+
+Each push to `main` runs **Deploy to Raspberry Pi**. The runner joins your tailnet, sends the pushed Git revision over SSH, builds on the Pi, and waits for the Compose health check. If a new container fails that check, the workflow attempts to restore the previous release deployed by this workflow. The deployment can also be run manually from the Actions tab on `main`.
+
+In **Settings → Secrets and variables → Actions → Secrets**, add the secrets to this repository:
+
+| Secret | Value |
+| --- | --- |
+| `PI_HOST` | Pi Tailscale IP or MagicDNS name |
+| `PI_PORT` | SSH port, default `22` if omitted |
+| `PI_USER` | Pi account with access to Docker and Compose |
+| `PI_SSH_KEY` | SSH private key for that account, usable without an interactive passphrase |
+| `TS_AUTH_KEY` | Reusable, ephemeral, tagged Tailscale auth key for the runner |
+
+The Pi must already be on your tailnet, and the runner’s Tailscale tag needs access to the Pi’s SSH port. Install the public half of `PI_SSH_KEY` in the Pi account’s `authorized_keys`. Use the existing OpenSSH service on the Pi for this key-based connection. [Tailscale GitHub Action setup](https://tailscale.com/docs/integrations/github/github-action)
+
+From a trusted session on the Pi, print its **public** SSH host key using the workflow’s alias:
+
+```sh
+awk '{ print "english-coach-pi " $1 " " $2 }' /etc/ssh/ssh_host_ed25519_key.pub
+```
+
+Paste that line into a repository **variable** named `PI_KNOWN_HOSTS` under the **Variables** tab. This pins the Pi’s identity, including when `PI_PORT` is customized.
+
+The workflow uses `$HOME/english-coach` on the Pi. Before the first push, place your existing application `.env` there, or create it from `.env.example` and fill it in on the Pi. Restrict its permissions with `chmod 600`. To reuse a different directory, set the optional repository variable `PI_DEPLOY_PATH` to its absolute Pi path. If you already run this stack manually, set `PI_COMPOSE_PROJECT` to the project name in `docker compose ls` so the first automated deployment updates that stack. The default is `english-coach`.
+
+The dashboard credentials stay in that Pi-local `.env`. Code releases are stored under `releases/`, and `current` points to the last release that passed the container health check. Older release directories and images remain available on the Pi. The workflow uses the existing Supabase schema.
+
 ## How the numbers work
 
 - **Scores.** Each skill mean uses available 0–100 scores with equal weight per lesson. The overall score is the mean of available skill means. The overview uses the newest scored rubric in the selected range and applies the same rubric to the immediately preceding range of equal length. Skill pages use the newest rubric with an assessment for that skill. All-time ranges lack an equivalent prior period. The chart uses daily, Monday-based weekly or monthly buckets based on the chosen span. Assessment scores and pronunciation feedback reflect the evidence recorded by the coach.

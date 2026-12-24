@@ -1,0 +1,43 @@
+name: Deploy to Raspberry Pi
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: english-coach-raspberry-pi
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Check out the revision
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          authkey: ${{ secrets.TS_AUTH_KEY }}
+          ping: ${{ secrets.PI_HOST }}
+
+      - name: Build and deploy over SSH
+        shell: bash
+        env:
+          PI_HOST: ${{ secrets.PI_HOST }}
+          PI_PORT: ${{ secrets.PI_PORT }}
+          PI_SSH_KEY: ${{ secrets.PI_SSH_KEY }}
+          PI_USER: ${{ secrets.PI_USER }}
+          PI_KNOWN_HOSTS: ${{ vars.PI_KNOWN_HOSTS }}
+          PI_DEPLOY_PATH: ${{ vars.PI_DEPLOY_PATH }}
+          PI_COMPOSE_PROJECT: ${{ vars.PI_COMPOSE_PROJECT }}
+        run: |
+          bash .github/scripts/ship-to-pi.sh

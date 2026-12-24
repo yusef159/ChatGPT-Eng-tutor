@@ -1,9 +1,10 @@
 services:
   coach:
     build: .
+    image: "${COACH_IMAGE:-english-coach:local}"
     init: true
     restart: unless-stopped
-    env_file: .env
+    env_file: "${COACH_ENV_FILE:-.env}"
     environment:
       BIND_HOST: 0.0.0.0
       PORT: 3000
