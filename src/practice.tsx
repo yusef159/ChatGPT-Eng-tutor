@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, ChevronLeft, ChevronRight, Flame, Trophy } from 'lucide-react'
+import { ArrowRight, ChevronLeft, ChevronRight, Flame, Moon, Sun, Trophy } from 'lucide-react'
 import { distance, monday, shiftDay, validDay } from '../shared/dates.js'
 import type { Award, ChallengeWeek, Day, Settings, Streak } from '../shared/types.js'
 import { api, useApi } from './api.js'
@@ -104,6 +104,22 @@ export function SettingsPage({ settings }: { settings: Settings }) {
   const submit = (event: FormEvent) => { event.preventDefault(); update.mutate(draft) }
   return <><PageHeading title="Settings" copy="Set a practice goal and personalize your journal." />
     <form className="settings-form" onSubmit={submit}>
+      <Card>
+        <SectionHeading title="Appearance" />
+        <fieldset className="appearance-options">
+          <legend className="sr-only">Color mode</legend>
+          <label className="appearance-option">
+            <Sun size={17} aria-hidden="true" />
+            <span>Light mode</span>
+            <input type="radio" name="appearance" value="light" checked={draft.appearance === 'light'} onChange={() => change('appearance', 'light')} />
+          </label>
+          <label className="appearance-option">
+            <Moon size={17} aria-hidden="true" />
+            <span>Dark mode</span>
+            <input type="radio" name="appearance" value="dark" checked={draft.appearance === 'dark'} onChange={() => change('appearance', 'dark')} />
+          </label>
+        </fieldset>
+      </Card>
       <Card><SectionHeading title="Daily practice goal" copy="Set a target in minutes for each local calendar day." /><div className="goal-options">
         {[5, 10, 15, 20, 30].map(value => <Button type="button" aria-pressed={!custom && draft.dailyGoal === value} key={value} onClick={() => { setCustom(false); change('dailyGoal', value) }}>{value} min</Button>)}
         <Button type="button" aria-pressed={custom} onClick={() => setCustom(true)}>Custom</Button></div>
@@ -112,7 +128,6 @@ export function SettingsPage({ settings }: { settings: Settings }) {
       <Card><SectionHeading title="Dashboard preferences" /><div className="form-grid">
         <label>Display name<input required value={draft.displayName} maxLength={60} onChange={event => change('displayName', event.target.value)} /></label>
         <label>Timezone<input required value={draft.timezone} maxLength={80} list="timezones" onChange={event => change('timezone', event.target.value)} /><datalist id="timezones">{Intl.supportedValuesOf('timeZone').concat('UTC').map(zone => <option value={zone} key={zone} />)}</datalist></label>
-        <label>Appearance<select value={draft.appearance} onChange={event => change('appearance', event.target.value as Settings['appearance'])}><option value="light">Light</option><option value="dark">Dark</option></select></label>
         <label>Default chart range<select value={draft.range} onChange={event => change('range', event.target.value as Settings['range'])}><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="all">All time</option></select></label>
       </div></Card>
       <Card><SectionHeading title="Notifications and diagnostics" />
